@@ -107,8 +107,14 @@ Os dois scripts já ficam **embutidos na memória flash** da placa TARGET (`@GET
 
 - **Linux — puxar direto da placa e rodar (sem pendrive):**
   ```bash
-  python3 -c 'import serial,time,subprocess,tempfile; p="/dev/ttyACM0"; s=serial.Serial(p,115200,timeout=3); time.sleep(0.3); s.reset_input_buffer(); s.write(b"@GET_LINUX\n"); buf=[]; exec("while True:\n r=s.readline()\n if not r: break\n l=r.decode(errors=\"replace\").rstrip(\"\\r\\n\")\n if l==\"@EOF_AGENT\": break\n buf.append(l)"); s.close(); f=tempfile.NamedTemporaryFile("w",suffix=".py",delete=False); f.write("\n".join(buf)+"\n"); f.close(); subprocess.call(["python3",f.name,"--port",p])'
+  stty -F /dev/ttyACM0 115200 raw -echo
+  exec 3<>/dev/ttyACM0
+  echo @GET_LINUX >&3
+  sed -n '/@EOF_AGENT/q;p' <&3 > /tmp/a.py
+  exec 3>&-
+  python3 /tmp/a.py -p /dev/ttyACM0
   ```
+  *(Troque `/dev/ttyACM0` pela porta da placa, ex.: `/dev/ttyACM1`.)*
 
 - **Ou rodando manualmente do pendrive/arquivo:**
   - Windows: `powershell -ExecutionPolicy Bypass -File .\agent_windows.ps1 -Port COM6`
