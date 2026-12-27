@@ -51,6 +51,7 @@ static void onEspNowRecv(const uint8_t *mac, const uint8_t *data, int len) {
 
 static bool initEspNow() {
     WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
     WiFi.disconnect();
     delay(50);
 
@@ -69,13 +70,15 @@ static bool initEspNow() {
     esp_now_peer_info_t peerInfo;
     memset(&peerInfo, 0, sizeof(peerInfo));
     memcpy(peerInfo.peer_addr, g_peerMac, 6);
-    peerInfo.channel = ESPNOW_CHANNEL;
+    peerInfo.channel = 0; // usa o canal atual definido acima
     peerInfo.ifidx = WIFI_IF_STA;
     peerInfo.encrypt = false;
 
 #if USE_ENCRYPTION
     if (!isBroadcastMac(g_peerMac)) {
-        esp_now_set_pmk(ESPNOW_PMK);
+        if (esp_now_set_pmk(ESPNOW_PMK) != ESP_OK) {
+            return false;
+        }
         peerInfo.encrypt = true;
         memcpy(peerInfo.lmk, ESPNOW_LMK, 16);
     }

@@ -11,6 +11,9 @@ __pycache__/
 .venv/
 venv/
 
+# Secrets (real MAC addresses and ESP-NOW encryption keys)
+**/include/secrets.h
+
 # OS files
 .DS_Store
 Thumbs.db

@@ -4,36 +4,34 @@
 // ============================================================
 // CONFIGURAÇÃO DE PAREAMENTO ESP-NOW
 // ============================================================
-// Passo 1: Grave o firmware e rode @MAC na serial de cada placa.
-// Passo 2: Cole o MAC real de cada placa abaixo.
-// Passo 3: Mude USE_ENCRYPTION para 1 para ativar criptografia.
+// Para manter seus MACs reais e chaves FORA do Git:
+//   1. Copie include/secrets.example.h para include/secrets.h
+//   2. Preencha HOST_PEER_MAC, TARGET_PEER_MAC, PMK e LMK
+//   3. Defina USE_ENCRYPTION 1
 //
-// Enquanto estiver com FF:FF:FF:FF:FF:FF (broadcast), funciona
-// para teste rápido na bancada, mas SEM criptografia.
+// O arquivo include/secrets.h está no .gitignore e nunca é commitado.
 
-#define USE_ENCRYPTION 0
+#if __has_include("secrets.h")
+  #include "secrets.h"
+#else
+  #define USE_ENCRYPTION 0
+  #define ESPNOW_CHANNEL 1
 
-// Canal Wi-Fi fixo (1..13) — ambos os lados DEVEM usar o mesmo canal.
-#define ESPNOW_CHANNEL 1
+  static const uint8_t HOST_PEER_MAC[6] = {
+      0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+  };
 
-// MAC da placa HOST (conectada ao seu PC)
-static const uint8_t HOST_PEER_MAC[6] = {
-    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
-};
+  static const uint8_t TARGET_PEER_MAC[6] = {
+      0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+  };
 
-// MAC da placa TARGET (conectada ao PC do laboratório)
-static const uint8_t TARGET_PEER_MAC[6] = {
-    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
-};
-
-// Chaves de 16 bytes (usadas somente se USE_ENCRYPTION == 1).
-// TROQUE por valores aleatórios seus antes de usar em produção!
-static const uint8_t ESPNOW_PMK[16] = {
-    'U','F','C','_','L','A','B','_','P','M','K','_','2','0','2','6'
-};
-static const uint8_t ESPNOW_LMK[16] = {
-    'U','F','C','_','L','A','B','_','L','M','K','_','2','0','2','6'
-};
+  static const uint8_t ESPNOW_PMK[16] = {
+      'C','H','A','N','G','E','_','M','E','_','P','M','K','_','0','1'
+  };
+  static const uint8_t ESPNOW_LMK[16] = {
+      'C','H','A','N','G','E','_','M','E','_','L','M','K','_','0','1'
+  };
+#endif
 
 // ============================================================
 // PARÂMETROS DE BUFFER E SERIAL
