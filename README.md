@@ -97,15 +97,25 @@ py host/bridge_cli.py --port COM5 key "ENTER"
 
 ### No PC do laboratório (TARGET) — Agent portátil
 
-- **Windows 10/11 (PowerShell puro, zero instalação):**
+Os dois scripts já ficam **embutidos na memória flash** da placa TARGET (`@GET_WIN` / `@GET_LINUX`), então você nem precisa de pendrive no laboratório:
+
+- **Windows 10/11 — puxar direto da placa e rodar (PowerShell, sem pendrive):**
   ```powershell
-  powershell -ExecutionPolicy Bypass -File .\agent_windows.ps1
-  # ou especificando a porta:
-  powershell -ExecutionPolicy Bypass -File .\agent_windows.ps1 -Port COM6
+  $p='COM6';$s=New-Object IO.Ports.SerialPort $p,115200;$s.NewLine="`n";$s.ReadTimeout=3000;$s.Open();Start-Sleep -Milliseconds 300;$s.DiscardInBuffer();$s.WriteLine("@GET_WIN");$b=@();while(($l=$s.ReadLine().TrimEnd("`r")) -ne "@EOF_AGENT"){$b+=$l};$s.Close();($b -join "`n")|Set-Content "$env:TEMP\a.ps1" -Encoding UTF8;powershell -ExecutionPolicy Bypass -File "$env:TEMP\a.ps1" -Port $p
   ```
-- **Linux:**
+  *(Troque `COM6` pela porta da placa no PC do laboratório.)*
+
+- **Linux — puxar direto da placa e rodar (sem pendrive):**
   ```bash
-  python3 agent_linux.py
-  # ou especificando a porta:
-  python3 agent_linux.py --port /dev/ttyACM0
+  python3 -c 'import serial,time,subprocess,tempfile; p="/dev/ttyACM0"; s=serial.Serial(p,115200,timeout=3); time.sleep(0.3); s.reset_input_buffer(); s.write(b"@GET_LINUX\n"); buf=[]; exec("while True:\n r=s.readline()\n if not r: break\n l=r.decode(errors=\"replace\").rstrip(\"\\r\\n\")\n if l==\"@EOF_AGENT\": break\n buf.append(l)"); s.close(); f=tempfile.NamedTemporaryFile("w",suffix=".py",delete=False); f.write("\n".join(buf)+"\n"); f.close(); subprocess.call(["python3",f.name,"--port",p])'
   ```
+
+- **Ou rodando manualmente do pendrive/arquivo:**
+  - Windows: `powershell -ExecutionPolicy Bypass -File .\agent_windows.ps1 -Port COM6`
+  - Linux: `python3 agent_linux.py --port /dev/ttyACM0`
+
+### Atualizar os scripts embutidos na flash
+Sempre que editar `target_agent/agent_windows.ps1` ou `target_agent/agent_linux.py`, regenere o header antes de regravar:
+```powershell
+py tools/embed_agents.py
+```

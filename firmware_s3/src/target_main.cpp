@@ -9,6 +9,7 @@
 
 #include "config.h"
 #include "protocol.h"
+#include "embedded_agents.h"
 
 #if HAS_USB_HID
   #include "USB.h"
@@ -274,6 +275,21 @@ static void processIncomingPackets() {
     }
 }
 
+static void dumpEmbeddedAgent(const char *script) {
+    const uint8_t *p = reinterpret_cast<const uint8_t *>(script);
+    size_t remaining = strlen(script);
+    while (remaining > 0) {
+        size_t chunk = (remaining > 256) ? 256 : remaining;
+        BridgeSerial.write(p, chunk);
+        BridgeSerial.flush();
+        p += chunk;
+        remaining -= chunk;
+        delay(2);
+    }
+    BridgeSerial.println("@EOF_AGENT");
+    BridgeSerial.flush();
+}
+
 static void handleSerialLine(const char *line) {
     if (line[0] == '\0') return;
 
@@ -284,6 +300,10 @@ static void handleSerialLine(const char *line) {
         formatMac(mac, macStr);
         BridgeSerial.print("@MAC ");
         BridgeSerial.println(macStr);
+    } else if (strcmp(line, "@GET_WIN") == 0) {
+        dumpEmbeddedAgent(AGENT_WINDOWS_PS1);
+    } else if (strcmp(line, "@GET_LINUX") == 0) {
+        dumpEmbeddedAgent(AGENT_LINUX_PY);
     } else if (strncmp(line, "@OUT ", 5) == 0) {
         sendReply(PKT_OUT, line + 5);
     } else if (strncmp(line, "@END ", 5) == 0) {
