@@ -1,0 +1,17 @@
+# PlatformIO build artifacts
+.pio/
+.vscode/
+**/src/idf_component.yml
+*.orig
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
