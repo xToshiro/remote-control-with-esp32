@@ -27,6 +27,9 @@ static StatusLed g_led;
 
 static uint8_t g_peerMac[6];
 static uint16_t g_msgId = 1;
+static unsigned long g_lastPeerSeenMs = 0;
+static bool g_peerEverSeen = false;
+static const unsigned long LINK_TIMEOUT_MS = 5500;
 static QueueHandle_t g_rxQueue = nullptr;
 static ReassemblyBuffer g_reasm;
 
@@ -104,9 +107,7 @@ static void sendReply(uint8_t type, const char *text) {
     size_t len = text ? strlen(text) : 0;
     if (espNowSendMessage(g_peerMac, type, FLAG_NONE, g_msgId++,
                           reinterpret_cast<const uint8_t *>(text), len)) {
-        g_led.flashTx();
-    } else {
-        g_led.flashError();
+        g_led.blinkActivity();
     }
 }
 
@@ -237,8 +238,16 @@ static void processIncomingPackets() {
         memcpy(&pkt, item.data, item.len);
 
         if (!g_reasm.push(pkt)) continue;
-        g_led.flashRx();
 
+        g_peerEverSeen = true;
+        g_lastPeerSeenMs = millis();
+
+        if (g_reasm.type == PKT_BEACON) {
+            espNowSendMessage(g_peerMac, PKT_BEACON_ACK, FLAG_NONE, g_msgId++, nullptr, 0);
+            continue; // Heartbeat silencioso: não pisca atividade
+        }
+
+        g_led.blinkActivity();
         const char *text = reinterpret_cast<const char *>(g_reasm.data);
         switch (g_reasm.type) {
             case PKT_PING: {
@@ -268,7 +277,7 @@ static void processIncomingPackets() {
                 break;
             case PKT_HID_TYPE:
 #if HAS_USB_HID
-                g_led.flashHid();
+                g_led.blinkActivity();
                 handleHidType(text, (g_reasm.flags & FLAG_PRESS_ENTER) != 0);
 #else
                 sendReply(PKT_ERR, "NO_HID_SUPPORT");
@@ -276,7 +285,7 @@ static void processIncomingPackets() {
                 break;
             case PKT_HID_KEY:
 #if HAS_USB_HID
-                g_led.flashHid();
+                g_led.blinkActivity();
                 handleHidKeyCombo(text);
 #else
                 sendReply(PKT_ERR, "NO_HID_SUPPORT");
@@ -289,7 +298,7 @@ static void processIncomingPackets() {
 }
 
 static void dumpEmbeddedAgent(const char *script) {
-    g_led.flashDump();
+    g_led.blinkActivity(120);
     const uint8_t *p = reinterpret_cast<const uint8_t *>(script);
     size_t remaining = strlen(script);
     while (remaining > 0) {
@@ -366,7 +375,7 @@ void setup() {
         while (true) delay(1000);
     }
 
-    g_led.begin(0, 20, 0); // TARGET idle = verde fraco
+    g_led.begin(0, 5, 0); // TARGET = verde bem fraco (pulsa enquanto procura o HOST)
 
     uint8_t mac[6];
     char macStr[18];
@@ -379,6 +388,8 @@ void setup() {
 void loop() {
     processSerialInput();
     processIncomingPackets();
+    bool connected = g_peerEverSeen && ((unsigned long)(millis() - g_lastPeerSeenMs) < LINK_TIMEOUT_MS);
+    g_led.setConnected(connected);
     g_led.update();
     delay(1);
 }

@@ -21,8 +21,10 @@
 enum PacketType : uint8_t {
     PKT_PING      = 0x01,
     PKT_PONG      = 0x02,
-    PKT_INFO_REQ  = 0x03,
-    PKT_INFO_RESP = 0x04,
+    PKT_INFO_REQ   = 0x03,
+    PKT_INFO_RESP  = 0x04,
+    PKT_BEACON     = 0x05, // Heartbeat silencioso (HOST -> TARGET)
+    PKT_BEACON_ACK = 0x06, // Resposta silenciosa (TARGET -> HOST)
     PKT_EXEC      = 0x10, // Comando pro agent local (PowerShell/Python)
     PKT_RAW       = 0x11, // Texto cru pro agent/serial do alvo
     PKT_HID_TYPE  = 0x20, // Digita texto via teclado USB HID (S3)

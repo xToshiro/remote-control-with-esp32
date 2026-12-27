@@ -17,6 +17,11 @@ static StatusLed g_led;
 static uint8_t g_peerMac[6];
 static uint16_t g_msgId = 1;
 static unsigned long g_lastPingMs = 0;
+static unsigned long g_lastBeaconTxMs = 0;
+static unsigned long g_lastPeerSeenMs = 0;
+static bool g_peerEverSeen = false;
+static const unsigned long BEACON_INTERVAL_MS = 2000;
+static const unsigned long LINK_TIMEOUT_MS = 5500;
 static QueueHandle_t g_rxQueue = nullptr;
 static ReassemblyBuffer g_reasm;
 
@@ -115,10 +120,9 @@ static void sendPacketOrErr(uint8_t type, uint8_t flags, const char *payload) {
     size_t len = payload ? strlen(payload) : 0;
     if (!espNowSendMessage(g_peerMac, type, flags, g_msgId++,
                            reinterpret_cast<const uint8_t *>(payload), len)) {
-        g_led.flashError();
         BridgeSerial.println("@ERR ESPNOW_SEND_FAILED");
     } else {
-        g_led.flashTx();
+        g_led.blinkActivity();
     }
 }
 
@@ -158,8 +162,15 @@ static void processIncomingPackets() {
         memcpy(&pkt, item.data, item.len);
 
         if (!g_reasm.push(pkt)) continue;
-        g_led.flashRx();
 
+        g_peerEverSeen = true;
+        g_lastPeerSeenMs = millis();
+
+        if (g_reasm.type == PKT_BEACON_ACK) {
+            continue; // Heartbeat silencioso: não pisca atividade nem imprime na serial
+        }
+
+        g_led.blinkActivity();
         const char *text = reinterpret_cast<const char *>(g_reasm.data);
         switch (g_reasm.type) {
             case PKT_PONG: {
@@ -221,7 +232,7 @@ void setup() {
         while (true) delay(1000);
     }
 
-    g_led.begin(0, 0, 20); // HOST idle = azul fraco
+    g_led.begin(0, 0, 5); // HOST = azul bem fraco (pulsa enquanto procura o TARGET)
 
     uint8_t mac[6];
     char macStr[18];
@@ -231,9 +242,20 @@ void setup() {
                         BOARD_LABEL, macStr, ESPNOW_CHANNEL);
 }
 
+static void updateBeacon() {
+    unsigned long now = millis();
+    if ((unsigned long)(now - g_lastBeaconTxMs) >= BEACON_INTERVAL_MS) {
+        g_lastBeaconTxMs = now;
+        espNowSendMessage(g_peerMac, PKT_BEACON, FLAG_NONE, g_msgId++, nullptr, 0);
+    }
+    bool connected = g_peerEverSeen && ((unsigned long)(now - g_lastPeerSeenMs) < LINK_TIMEOUT_MS);
+    g_led.setConnected(connected);
+}
+
 void loop() {
     processSerialInput();
     processIncomingPackets();
+    updateBeacon();
     g_led.update();
     delay(1);
 }
