@@ -101,7 +101,7 @@ Os dois scripts já ficam **embutidos na memória flash** da placa TARGET (`@GET
 
 - **Windows 10/11 — puxar direto da placa e rodar (PowerShell, sem pendrive):**
   ```powershell
-  $p='COM6';$s=New-Object IO.Ports.SerialPort $p,115200;$s.NewLine="`n";$s.ReadTimeout=3000;$s.Open();Start-Sleep -Milliseconds 300;$s.DiscardInBuffer();$s.WriteLine("@GET_WIN");$b=@();while(($l=$s.ReadLine().TrimEnd("`r")) -ne "@EOF_AGENT"){$b+=$l};$s.Close();($b -join "`n")|Set-Content "$env:TEMP\a.ps1" -Encoding UTF8;powershell -ExecutionPolicy Bypass -File "$env:TEMP\a.ps1" -Port $p
+  $p='COM6';$s=New-Object IO.Ports.SerialPort $p,115200;$s.NewLine="`n";$s.Encoding=[Text.Encoding]::UTF8;$s.ReadTimeout=3000;$s.Open();Start-Sleep -Milliseconds 300;$s.DiscardInBuffer();$s.WriteLine("@GET_WIN");$b=@();while(($l=$s.ReadLine().TrimEnd("`r")) -ne "@EOF_AGENT"){$b+=$l};$s.Close();($b -join "`n")|Set-Content "$env:TEMP\a.ps1" -Encoding UTF8;powershell -ExecutionPolicy Bypass -File "$env:TEMP\a.ps1" -Port $p
   ```
   *(Troque `COM6` pela porta da placa no PC do laboratório.)*
 

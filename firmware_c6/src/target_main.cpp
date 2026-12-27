@@ -10,6 +10,9 @@
 #include "config.h"
 #include "protocol.h"
 #include "embedded_agents.h"
+#include "status_led.h"
+
+static StatusLed g_led;
 
 #if HAS_USB_HID
   #include "USB.h"
@@ -96,8 +99,12 @@ static bool initEspNow() {
 
 static void sendReply(uint8_t type, const char *text) {
     size_t len = text ? strlen(text) : 0;
-    espNowSendMessage(g_peerMac, type, FLAG_NONE, g_msgId++,
-                      reinterpret_cast<const uint8_t *>(text), len);
+    if (espNowSendMessage(g_peerMac, type, FLAG_NONE, g_msgId++,
+                          reinterpret_cast<const uint8_t *>(text), len)) {
+        g_led.flashTx();
+    } else {
+        g_led.flashError();
+    }
 }
 
 #if HAS_USB_HID
@@ -227,6 +234,7 @@ static void processIncomingPackets() {
         memcpy(&pkt, item.data, item.len);
 
         if (!g_reasm.push(pkt)) continue;
+        g_led.flashRx();
 
         const char *text = reinterpret_cast<const char *>(g_reasm.data);
         switch (g_reasm.type) {
@@ -276,6 +284,7 @@ static void processIncomingPackets() {
 }
 
 static void dumpEmbeddedAgent(const char *script) {
+    g_led.flashDump();
     const uint8_t *p = reinterpret_cast<const uint8_t *>(script);
     size_t remaining = strlen(script);
     while (remaining > 0) {
@@ -342,13 +351,17 @@ void setup() {
 #else
     BridgeSerial.begin(BRIDGE_BAUD_RATE);
 #endif
+    g_led.setBoot();
     delay(400);
 
     g_rxQueue = xQueueCreate(24, sizeof(RxItem));
     if (!g_rxQueue || !initEspNow()) {
+        g_led.setError();
         BridgeSerial.println("@ERR INIT_FAILED");
         while (true) delay(1000);
     }
+
+    g_led.begin(0, 20, 0); // TARGET idle = verde fraco
 
     uint8_t mac[6];
     char macStr[18];
@@ -361,5 +374,6 @@ void setup() {
 void loop() {
     processSerialInput();
     processIncomingPackets();
+    g_led.update();
     delay(1);
 }

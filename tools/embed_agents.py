@@ -29,8 +29,8 @@ def make_raw_literal(name: str, text: str, delim: str) -> str:
 
 
 def main() -> int:
-    win_text = WIN_SRC.read_text(encoding="utf-8")
-    linux_text = LINUX_SRC.read_text(encoding="utf-8")
+    win_text = WIN_SRC.read_text(encoding="utf-8-sig")
+    linux_text = LINUX_SRC.read_text(encoding="utf-8-sig")
 
     header = (
         "#pragma once\n"

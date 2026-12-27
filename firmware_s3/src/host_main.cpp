@@ -8,8 +8,11 @@
 
 #include "config.h"
 #include "protocol.h"
+#include "status_led.h"
 
 #define BridgeSerial Serial
+
+static StatusLed g_led;
 
 static uint8_t g_peerMac[6];
 static uint16_t g_msgId = 1;
@@ -109,7 +112,10 @@ static void sendPacketOrErr(uint8_t type, uint8_t flags, const char *payload) {
     size_t len = payload ? strlen(payload) : 0;
     if (!espNowSendMessage(g_peerMac, type, flags, g_msgId++,
                            reinterpret_cast<const uint8_t *>(payload), len)) {
+        g_led.flashError();
         BridgeSerial.println("@ERR ESPNOW_SEND_FAILED");
+    } else {
+        g_led.flashTx();
     }
 }
 
@@ -149,6 +155,7 @@ static void processIncomingPackets() {
         memcpy(&pkt, item.data, item.len);
 
         if (!g_reasm.push(pkt)) continue;
+        g_led.flashRx();
 
         const char *text = reinterpret_cast<const char *>(g_reasm.data);
         switch (g_reasm.type) {
@@ -201,13 +208,17 @@ static void processSerialInput() {
 
 void setup() {
     BridgeSerial.begin(BRIDGE_BAUD_RATE);
+    g_led.setBoot();
     delay(400);
 
     g_rxQueue = xQueueCreate(24, sizeof(RxItem));
     if (!g_rxQueue || !initEspNow()) {
+        g_led.setError();
         BridgeSerial.println("@ERR INIT_FAILED");
         while (true) delay(1000);
     }
+
+    g_led.begin(0, 0, 20); // HOST idle = azul fraco
 
     uint8_t mac[6];
     char macStr[18];
@@ -220,5 +231,6 @@ void setup() {
 void loop() {
     processSerialInput();
     processIncomingPackets();
+    g_led.update();
     delay(1);
 }

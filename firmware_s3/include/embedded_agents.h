@@ -3,7 +3,7 @@
 // Para atualizar, edite target_agent/agent_windows.ps1 ou target_agent/agent_linux.py
 // e rode: py tools/embed_agents.py
 
-static const char AGENT_WINDOWS_PS1[] = R"AGENT_WIN(﻿<#
+static const char AGENT_WINDOWS_PS1[] = R"AGENT_WIN(<#
 .SYNOPSIS
     Agent leve e portátil para Windows (sem instalar Python, sem rede, sem login).
 .DESCRIPTION
